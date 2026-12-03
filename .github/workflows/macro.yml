@@ -1,0 +1,35 @@
+name: 更新宏观数据
+
+on:
+  schedule:
+    # 每工作日 20:00 北京时间（12:00 UTC）抓取一次；GitHub 排队可能延迟数十分钟，属正常
+    - cron: "0 12 * * 1-5"
+  workflow_dispatch: {} # 允许在 Actions 页手动触发
+
+permissions:
+  contents: write # 允许把 macro.json 提交回仓库
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 抓取中债与股指数据
+        run: python fetch_macro.py macro.json
+
+      - name: 提交更新（有变化时）
+        run: |
+          if git diff --quiet macro.json 2>/dev/null; then
+            echo "数据无变化，跳过提交"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add macro.json
+          git commit -m "macro.json 更新 $(date -u +%F)"
+          git push
