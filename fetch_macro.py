@@ -4,7 +4,7 @@
 fetch_macro.py — 抓取宏观板块数据并输出 macro.json
 
 数据源（均为公开免登录接口）：
-  1. 中债国债收益率曲线(到期) 10Y/30Y 月末值   queryYz（一次调用拿全部历史）
+  1. 中债国债收益率曲线(到期) 10Y/30Y 日度序列   queryYz（一次调用拿全部历史，par=day）
   2. 750日移动平均国债即期曲线（上年末 vs 最新） bxjDownload（xlsx 明细）
   3. 上证指数/沪深300/中证500 本年日线收盘       东方财富 push2his
 
@@ -57,13 +57,13 @@ def http_get(url, headers, retries=3, timeout=30, binary=False, post=False):
 
 # ---------------------------------------------------------------- 1. 10Y/30Y 月末值
 def fetch_yield_monthly(months=25):
-    """queryYz 一次调用返回 10Y/30Y 月末序列（含最新一个交易日）。"""
+    """queryYz 一次调用返回 10Y/30Y 日度序列（par=day，约 25 个月窗口）。"""
     start = (TODAY - dt.timedelta(days=int(months * 31 + 40))).isoformat()
     url = (
         f"{CB_BASE}/yc/queryYz?bjlx=no"
         f"&&dcq=10%2C10y%3B30%2C30y%3B"
         f"&&startTime={start}&&endTime={TODAY.isoformat()}"
-        f"&&qxlx=0&&yqqxN=N&&yqqxK=K&&par=month"
+        f"&&qxlx=0&&yqqxN=N&&yqqxK=K&&par=day"
         f"&&ycDefIds={CURVE_ID}&&locale=zh_CN"
     )
     raw = http_get(url, HEADERS_CB, post=True)
@@ -90,11 +90,9 @@ def fetch_yield_monthly(months=25):
     y10 = [v for _, v in s10]
     y30 = [v for _, v in s30]
     spread = [round(b - a, 4) for a, b in zip(y10, y30)]
-    # 只保留最近 months 个点
-    dates, y10, y30, spread = dates[-months:], y10[-months:], y30[-months:], spread[-months:]
     return {
         "curve": "中债国债收益率曲线(到期)",
-        "note": "月末值；末点为最新交易日",
+        "note": "日度",
         "dates": dates,
         "y10": y10,
         "y30": y30,
@@ -216,7 +214,7 @@ def main():
 
     failures = []
 
-    print(f"[1/3] 中债 10Y/30Y 月末收益率 ...")
+    print(f"[1/3] 中债 10Y/30Y 日度收益率 ...")
     try:
         y = fetch_yield_monthly()
         print(f"      {len(y['dates'])} 个点，最新 {y['dates'][-1]}: 10Y={y['y10'][-1]}% 30Y={y['y30'][-1]}%")
