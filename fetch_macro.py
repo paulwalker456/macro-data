@@ -195,6 +195,11 @@ def fetch_index(secid, name):
         d, c = line.split(",")[:2]
         dates.append(d)
         closes.append(round(float(c), 2))
+    # 盘中（15:15 前）运行时丢弃当日 bar：东财日 K 的当日"收盘"是盘中动态价，收盘后才落定
+    now = dt.datetime.now(CST)
+    if now.time() < dt.time(15, 15) and dates and dates[-1] == now.date().isoformat():
+        dates.pop()
+        closes.pop()
     if not dates:
         raise RuntimeError(f"指数 {name} 无数据")
     return {"name": name, "dates": dates, "close": closes}
